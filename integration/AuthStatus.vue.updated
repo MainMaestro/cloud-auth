@@ -1,0 +1,338 @@
+<template>
+  <div class="auth-status">
+    <!-- Загрузка -->
+    <div v-if="loading" class="auth-loading">
+      <div class="spinner"></div>
+      <span>Проверка авторизации...</span>
+    </div>
+
+    <!-- Пользователь авторизован -->
+    <div v-else-if="isAuthenticated" class="auth-authenticated">
+      <div class="user-info">
+        <div class="user-details">
+          <h3>👋 Добро пожаловать, {{ userInfo.username }}!</h3>
+          <p class="user-email">📧 {{ userInfo.email }}</p>
+          <p class="user-role">🔑 Роль: {{ userInfo.role }}</p>
+        </div>
+        
+        <div class="auth-actions">
+          <a href="/auth/profile" class="btn btn-secondary">👤 Профиль</a>
+          <a v-if="isAdmin" href="/auth/admin/users" class="btn btn-secondary">⚙️ Админка</a>
+          <button @click="handleLogout" class="btn btn-danger" :disabled="loading">
+            🚪 Выйти
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Пользователь НЕ авторизован -->
+    <div v-else class="auth-not-authenticated">
+      <!-- Форма авторизации -->
+      <div v-if="showLoginForm" class="login-form">
+        <h3>🔐 Авторизация</h3>
+        
+        <form @submit.prevent="handleLogin">
+          <div class="form-group">
+            <label for="email">Email:</label>
+            <input 
+              id="email"
+              v-model="loginForm.email" 
+              type="email" 
+              required 
+              placeholder="root@admin.com"
+              :disabled="loading"
+            />
+          </div>
+          
+          <div class="form-group">
+            <label for="password">Пароль:</label>
+            <input 
+              id="password"
+              v-model="loginForm.password" 
+              type="password" 
+              required 
+              placeholder="Введите пароль"
+              :disabled="loading"
+            />
+          </div>
+          
+          <div v-if="loginError" class="error-message">
+            ❌ {{ loginError }}
+          </div>
+          
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" :disabled="loading">
+              <span v-if="loading">⏳ Вход...</span>
+              <span v-else>🚀 Войти</span>
+            </button>
+            <button type="button" @click="showLoginForm = false" class="btn btn-secondary">
+              ❌ Отмена
+            </button>
+          </div>
+        </form>
+      </div>
+      
+      <!-- Кнопка "Войти" -->
+      <div v-else class="login-prompt">
+        <p>🔒 Вы не авторизованы</p>
+        <div class="auth-actions">
+          <button @click="showLoginForm = true" class="btn btn-primary">
+            🔑 Войти
+          </button>
+          <a href="/auth/login" class="btn btn-secondary">
+            🌐 Полная форма
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+
+const { 
+  isAuthenticated, 
+  userInfo, 
+  loading,
+  isAdmin,
+  checkAuth,
+  login,
+  logout
+} = useAuth()
+
+// Состояние формы авторизации
+const showLoginForm = ref(false)
+const loginForm = ref({
+  email: 'root@admin.com',
+  password: '1'
+})
+const loginError = ref('')
+
+// Проверяем авторизацию при загрузке компонента
+onMounted(() => {
+  checkAuth()
+})
+
+// Обработка авторизации
+const handleLogin = async () => {
+  loginError.value = ''
+  
+  const result = await login(loginForm.value.email, loginForm.value.password)
+  
+  if (result.success) {
+    showLoginForm.value = false
+    loginForm.value.password = '' // Очищаем пароль
+  } else {
+    loginError.value = result.error || 'Ошибка авторизации'
+  }
+}
+
+// Обработка выхода
+const handleLogout = async () => {
+  const result = await logout()
+  if (result.success) {
+    console.log('Успешный выход из системы')
+  } else {
+    console.error('Ошибка при выходе:', result.error)
+  }
+}
+</script>
+
+<style scoped>
+.auth-status {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+  margin: 10px 0;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.auth-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top: 2px solid white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.auth-authenticated {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.user-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.user-details h3 {
+  margin: 0 0 8px 0;
+  font-size: 1.2em;
+}
+
+.user-details p {
+  margin: 4px 0;
+  opacity: 0.9;
+  font-size: 0.9em;
+}
+
+.auth-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auth-not-authenticated {
+  text-align: center;
+}
+
+.login-form {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 20px;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+}
+
+.login-form h3 {
+  margin: 0 0 20px 0;
+  text-align: center;
+}
+
+.form-group {
+  margin-bottom: 15px;
+  text-align: left;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font-size: 14px;
+}
+
+.form-group input::placeholder {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.error-message {
+  background: rgba(255, 0, 0, 0.2);
+  color: #ffcccb;
+  padding: 10px;
+  border-radius: 6px;
+  margin: 10px 0;
+  border: 1px solid rgba(255, 0, 0, 0.3);
+}
+
+.login-prompt p {
+  margin: 0 0 15px 0;
+  font-size: 1.1em;
+}
+
+.btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #4CAF50;
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #45a049;
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.btn-danger {
+  background: #f44336;
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #da190b;
+  transform: translateY(-1px);
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+  .user-info {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .auth-actions {
+    justify-content: center;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+  }
+}
+</style>

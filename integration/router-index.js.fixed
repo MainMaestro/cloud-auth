@@ -1,0 +1,51 @@
+import { createRouter, createWebHistory } from "vue-router";
+import SuperUserPage from "@/pages/superuser/ui/SuperUserPage.vue";
+import DevicePage from "@/pages/device/ui/DevicePage.vue";
+import { useAuth } from "@/composables/useAuth";
+
+const routes = [
+  {
+    path: '/',
+    name: 'Home',
+    component: SuperUserPage, // Показываем главную страницу вместо редиректа
+  },
+  {
+    path: "/device",
+    name: "SuperUserPage", 
+    component: SuperUserPage,
+  },
+  {
+    path: "/device/:id",
+    name: "DevicePage",
+    component: DevicePage,
+    props: true,
+  },
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+});
+
+// Добавляем глобальную защиту маршрутов (опционально)
+router.beforeEach(async (to, from, next) => {
+  const { checkAuth, isAuthenticated } = useAuth();
+  
+  // Проверяем авторизацию только при первом заходе
+  if (!isAuthenticated.value) {
+    await checkAuth();
+  }
+  
+  // Пропускаем все маршруты (авторизация не обязательна)
+  // Если хотите сделать авторизацию обязательной, раскомментируйте:
+  /*
+  if (!isAuthenticated.value) {
+    window.location.href = '/auth/login';
+    return;
+  }
+  */
+  
+  next();
+});
+
+export default router;

@@ -8,7 +8,7 @@ from flask_migrate import Migrate
 
 app = Flask(__name__, static_folder='static')
 app.config['SECRET_KEY'] = 'your-secret-key'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://postgres:1@localhost/adminka'
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:1@localhost/adminka')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
@@ -41,7 +41,8 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
+        # Если уже авторизован, перенаправляем на главную страницу Vue приложения
+        return redirect('/')
     
     if request.method == 'POST':
         email = request.form['email']
@@ -51,7 +52,8 @@ def login():
         if user and user.check_password(password):
             login_user(user)
             next_page = request.args.get('next')
-            return redirect(next_page or url_for('dashboard'))
+            # Перенаправляем на главную страницу Vue приложения
+            return redirect(next_page or '/')
         else:
             flash('Неверные учетные данные')
     
@@ -61,7 +63,7 @@ def login():
 @login_required
 def logout():
     logout_user()
-    return redirect(url_for('login'))
+    return redirect('/auth/login')
 
 @app.route('/dashboard')
 @login_required
@@ -323,6 +325,43 @@ def add_user_to_group():
 
 
 # API endpoints
+@app.route('/api/check-auth', methods=['GET'])
+def api_check_auth():
+    """API endpoint для проверки статуса авторизации и получения информации о пользователе"""
+    try:
+        # Проверяем, авторизован ли пользователь
+        if not current_user.is_authenticated:
+            return jsonify({
+                'authenticated': False,
+                'user': None,
+                'groups': []
+            })
+        
+        # Получаем группы пользователя
+        user_groups = []
+        for user_group in current_user.groups:
+            user_groups.append({
+                'id': user_group.group.id,
+                'name': user_group.group.name,
+                'description': user_group.group.description
+            })
+        
+        return jsonify({
+            'authenticated': True,
+            'user': {
+                'id': current_user.id,
+                'username': current_user.username,
+                'email': current_user.email,
+                'role': current_user.role
+            },
+            'groups': user_groups
+        })
+    except Exception as e:
+        return jsonify({
+            'authenticated': False,
+            'error': str(e)
+        }), 500
+
 @app.route('/api/check-group', methods=['POST'])
 def api_check_group():
     try:
@@ -371,6 +410,72 @@ def api_generate_password():
             'success': False,
             'password': '',
             'error': f'Server error: {str(e)}'
+        }), 500
+
+@app.route('/api/login', methods=['POST'])
+def api_login():
+    """API endpoint для авторизации через JSON"""
+    try:
+        data = request.get_json()
+        email = data.get('email')
+        password = data.get('password')
+        
+        if not email or not password:
+            return jsonify({
+                'success': False,
+                'error': 'Email и пароль обязательны'
+            }), 400
+        
+        user = User.query.filter_by(email=email).first()
+        
+        if user and user.check_password(password):
+            login_user(user)
+            
+            # Получаем группы пользователя
+            user_groups = []
+            for user_group in user.groups:
+                user_groups.append({
+                    'id': user_group.group.id,
+                    'name': user_group.group.name,
+                    'description': user_group.group.description
+                })
+            
+            return jsonify({
+                'success': True,
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'role': user.role
+                },
+                'groups': user_groups
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Неверные учетные данные'
+            }), 401
+            
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': f'Ошибка сервера: {str(e)}'
+        }), 500
+
+@app.route('/api/logout', methods=['POST'])
+@login_required
+def api_logout():
+    """API endpoint для выхода из системы"""
+    try:
+        logout_user()
+        return jsonify({
+            'success': True,
+            'message': 'Вы успешно вышли из системы'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': f'Ошибка при выходе: {str(e)}'
         }), 500
     
 

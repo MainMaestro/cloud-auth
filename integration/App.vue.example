@@ -1,0 +1,17 @@
+<script setup>
+import { RouterView } from 'vue-router';
+import SuperUserPage from './pages/superuser/ui/SuperUserPage.vue';
+import AuthStatus from './components/AuthStatus.vue';
+</script>
+
+<template>
+  <main>
+    <!-- Компонент авторизации -->
+    <AuthStatus />
+    
+    <RouterView />
+  </main>
+</template>
+
+<style scoped>
+</style>
